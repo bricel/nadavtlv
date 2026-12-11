@@ -21,8 +21,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 SRC = ROOT / "src"
 PAGES = SRC / "pages"
-SITE = "https://www.nadavtlv.co.il/"
-DEFAULT_OG_IMAGE = "wp-content/uploads/2023/07/NP_HERO_02-1024x683.jpg"
+# Share images use files the pages already show, so they exist wherever media_base points.
+DEFAULT_OG_IMAGE = "wp-content/uploads/2023/07/NP_HERO_02-1200x560.jpg"
 
 def load_json(name):
     return json.loads((SRC / "data" / name).read_text(encoding="utf-8"))
@@ -35,7 +35,12 @@ PROPERTY_LISTS = _props["lists"]                                        # all / 
 LISTINGS = load_json("listings.json")
 # "media_base": where wp-content/uploads images are served from, e.g. "https://<bucket>.s3.<region>.amazonaws.com/".
 # Empty = serve them from this repo. Fonts (uploads/omgf) always stay local, so no CORS setup is needed.
-MEDIA_BASE = load_json("config.json").get("media_base", "").strip()
+CONFIG = load_json("config.json")
+# "site_url": the public address the site is served from (canonical, og:url, og:image, structured data).
+SITE = CONFIG.get("site_url", "https://www.nadavtlv.co.il/").rstrip("/") + "/"
+# "noindex": true keeps search engines from indexing a temporary copy next to the live site.
+ROBOTS = "noindex, nofollow" if CONFIG.get("noindex") else "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"
+MEDIA_BASE = CONFIG.get("media_base", "").strip()
 if MEDIA_BASE and not MEDIA_BASE.endswith("/"):
     MEDIA_BASE += "/"
 LOCAL_UPLOADS = re.compile(r"(?:\./|(?:\.\./)+)wp-content/uploads/(?!omgf/)")
@@ -255,8 +260,8 @@ def article_pages():
         subtitle = f'<h4 style="color:#285755;text-align:right" class="vc_custom_heading">{e(a["subtitle"])}</h4>' if a.get("subtitle") else ""
         more = ", ".join(a.get("more") or [s for s in ARTICLES if s != slug][:4])
         meta = dict(title=a["meta_title"], description=a.get("description", ""), body_class="single single-post", nav="")
-        if a.get("og_image"):
-            meta["og_image"] = a["og_image"]
+        if a.get("img"):
+            meta["og_image"] = a["img"]
         yield ("article", slug), meta, ARTICLE_TPL % dict(h1=e(a["h1"]), subtitle=subtitle, body=body, more=more)
 
 
@@ -280,8 +285,8 @@ def property_pages():
         body = PROPERTY_TPL % dict(slides=slides, label=e(p.get("label_page") or p.get("label", "")), h2=e(p["h2"]),
                                    description=p.get("description_html", ""), rows="\n".join(rows), price=e(p.get("price", "")), embeds=embeds)
         meta = dict(title=p["meta_title"], description=p.get("description", ""), body_class="single single-property", nav="")
-        if p.get("og_image"):
-            meta["og_image"] = p["og_image"]
+        if p.get("img"):
+            meta["og_image"] = p["img"]
         yield ("properties", slug), meta, body
 
 
@@ -385,11 +390,12 @@ def build():
                 "title": e(meta["title"]),
                 "description": e(meta.get("description", "")),
                 "og_title": e(meta.get("og_title", meta["title"])),
-                "og_image": SITE + meta.get("og_image", DEFAULT_OG_IMAGE),
+                "og_image": (MEDIA_BASE or SITE) + meta.get("og_image", DEFAULT_OG_IMAGE),
                 "og_type": "article" if parts else "website",
                 "url": SITE + "".join(p + "/" for p in parts),
                 "body_class": meta.get("body_class", "page"),
-                "head_extra": meta.get("head_extra", ""),
+                "head_extra": meta.get("head_extra", "").replace("{{site}}", SITE),
+                "robots": ROBOTS,
             }
             for key in ("home", "about", "properties", "articles"):
                 ctx["cur_" + key] = " current-menu-item" if nav == key else ""

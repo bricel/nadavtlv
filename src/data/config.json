@@ -1,5 +1,6 @@
 {
   "site_url": "https://nadavtlv.ateamstudio.app/",
   "noindex": true,
+  "tracking": false,
   "media_base": "https://ateamstudio-files.s3.eu-central-1.amazonaws.com/nadavtlv/"
 }

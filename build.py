@@ -41,6 +41,10 @@ SITE = CONFIG.get("site_url", "https://www.nadavtlv.co.il/").rstrip("/") + "/"
 # "noindex": true keeps search engines from indexing a temporary copy next to the live site.
 ROBOTS = "noindex, nofollow" if CONFIG.get("noindex") else "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1"
 MEDIA_BASE = CONFIG.get("media_base", "").strip()
+# "tracking": false leaves out the client's Google Tag Manager (and the pixels it loads), e.g. on a temporary copy.
+TRACKING = CONFIG.get("tracking", True)
+GTM_HEAD = (SRC / "gtm-head.html").read_text(encoding="utf-8") if TRACKING else ""
+GTM_BODY = (SRC / "gtm-body.html").read_text(encoding="utf-8") if TRACKING else ""
 if MEDIA_BASE and not MEDIA_BASE.endswith("/"):
     MEDIA_BASE += "/"
 LOCAL_UPLOADS = re.compile(r"(?:\./|(?:\.\./)+)wp-content/uploads/(?!omgf/)")
@@ -396,6 +400,8 @@ def build():
                 "body_class": meta.get("body_class", "page"),
                 "head_extra": meta.get("head_extra", "").replace("{{site}}", SITE),
                 "robots": ROBOTS,
+                "gtm_head": GTM_HEAD,
+                "gtm_body": GTM_BODY,
             }
             for key in ("home", "about", "properties", "articles"):
                 ctx["cur_" + key] = " current-menu-item" if nav == key else ""

@@ -1,3 +1,5 @@
 .idea/
 .remember/
 __pycache__/
+/wp-content/uploads/*
+!/wp-content/uploads/omgf/

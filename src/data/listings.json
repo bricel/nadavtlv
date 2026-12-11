@@ -1,0 +1,42 @@
+{
+ "properties-all": {
+  "title": "דירות ונכסים למכירה קנייה והשכרה מרכז תל אביב | תיווך לב העיר - נדב פרז",
+  "description": "דירות למכירה ודירות לקנייה בלב תל אביב. חשיבה יצירתית ויכולת להוציא אל הפועל עסקאות נדל״ן מורכבות ונדירות. מצאו נכסים בבלעדיות באזור הכי מבוקש בעיר",
+  "h1": "כל הנכסים",
+  "section_id": "all__assets",
+  "heading": "כל הנכסים",
+  "hero_class": "section__hero section__parallax section__parallax--sm section__parallax--assets nitro-lazy"
+ },
+ "properties-sale": {
+  "title": "נכסים ודירות למכירה מרכז תל אביב |תיווך נדל״ן בלב העיר - נדב פרז",
+  "description": "דירות למכירה ודירות לקנייה בלב תל אביב. חשיבה יצירתית ויכולת להוציא אל הפועל עסקאות נדל״ן מורכבות ונדירות. מצאו נכסים בבלעדיות באזור הכי מבוקש בעיר",
+  "h1": "מכירה",
+  "section_id": "sale__assets",
+  "heading": "מכירה",
+  "hero_class": "section__hero section__parallax section__parallax--sm section__parallax--assets"
+ },
+ "properties-sold": {
+  "title": "נכסים ודירות למכירה והשכרה בלב העיר תל אביב | תיווך נדל״ן - נדב פרז",
+  "description": "דירות למכירה ודירות לקנייה בלב העיר תל אביב. משרד תיווך עם חשיבה יצירתית ויכולת להוציא אל הפועל עסקאות נדל״ן מורכבות ונדירות. מצאו נכסים באזור המבוקש בעיר",
+  "h1": "נכסים שנמכרו",
+  "section_id": "sold__assets",
+  "heading": "נכסים שנמכרו",
+  "hero_class": "section__hero section__parallax section__parallax--sm section__parallax--assets nitro-lazy"
+ },
+ "properties": {
+  "title": "דירות ונכסים למכירה קנייה והשכרה מרכז תל אביב | תיווך בלב העיר - נדב פרז",
+  "description": "דירות ונכסים למכירה ודירות לקנייה בלב העיר תל אביב. חשיבה יצירתית ויכולת להוציא אל הפועל עסקאות נדל״ן מורכבות. מצאו נכסים בבלעדיות במרכז תל אביב",
+  "h1": "הנכסים",
+  "section_id": "sale__assets",
+  "heading": "מכירה",
+  "hero_class": "section__hero section__parallax section__parallax--sm section__parallax--assets nitro-lazy"
+ },
+ "articles": {
+  "title": "טיפים ומאמרים מומלצים להשקעות נדל״ן | תיווך לב העיר - נדב פרז Nadav Tlv",
+  "description": ",מאמרים וטיפים להשקעות נדל״ן הכי משתלמות. איך שומרים על הנכס, מעלים את ערך הדירה למכירה מוצלחת ועוד מנדב פרז - משרד תיווך בלב העיר תל אביב",
+  "h1": "כתבות וטיפים",
+  "section_id": "",
+  "heading": "",
+  "hero_class": "section__hero section__parallax section__parallax--md section__parallax--blog nitro-lazy"
+ }
+}

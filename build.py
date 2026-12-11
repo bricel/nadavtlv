@@ -1,109 +1,46 @@
 #!/usr/bin/env python3
 """Static site builder for GitHub Pages.
 
-src/layout.html + src/pages/**/*.html  ->  <repo root>/**/index.html
+src/layout.html + src/pages/*.html (hand-written pages)
++ src/data/*.json and src/articles/*.html (properties, articles, listings)
+  ->  <repo root>/**/index.html
 
 Page source = front matter ("key: value" lines) + "---" + HTML body.
 Optional "<page>.head.html" next to a page is injected into <head>.
 In bodies: {{root}} is the relative path to the site root, and the macros
-{{article_cards: ...}}, {{property_cards: ...}}, {{slides: ...}}, {{gallery: ...}}
-expand from the data below.
+{{article_cards: latest 4}}, {{property_cards: sale 5}}, {{sticky_nav: all}}, {{gallery: ...}}
+expand from the data files.
 
 Run:  python3 build.py
 """
 import html
+import json
 import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 SRC = ROOT / "src"
 PAGES = SRC / "pages"
-UP = "wp-content/uploads/"
 SITE = "https://www.nadavtlv.co.il/"
-DEFAULT_OG_IMAGE = SITE + UP + "2023/07/NP_HERO_02-1024x683.jpg"
+DEFAULT_OG_IMAGE = "wp-content/uploads/2023/07/NP_HERO_02-1024x683.jpg"
 
-# slug: (title, excerpt, image under wp-content/uploads, alt)
-ARTICLES = {
-    "winter_apartment_maintenance": (
-        "החורף כבר כאן – איך נשמור על הדירה שלנו מפני נזקי החורף?",
-        "איטום הגג, ניקוז, חלונות, אוורור וביטוח: מה כדאי לבדוק בדירה כדי למנוע נזקי רטיבות והצפות בחורף",
-        "2020/10/beach-storm-1024x727.jpg", "שדרוג דירה לפני החורף"),
-    "purchase_tax_2027": (
-        "מס רכישה – מה חשוב לדעת לקראת שנת 2027?",
-        "מדרגות מס הרכישה לדירה יחידה ולדירה נוספת, כמה זה יוצא על דירה של 4 מיליון ₪ בתל אביב, ומה עשוי…",
-        "2020/11/tax-1024x727.jpg", "מס רכישה"),
-    "tabou": (
-        "מושע? חברה משכנת? טאבו? איך זה משפיע על העסקה שלנו",
-        "טאבו, רמ״י, חברה משכנת או מושע: איך סוג הרישום של הנכס משפיע על המחיר, על המשכנתא ועל העסקה כולה",
-        "2020/11/shutterstock_536978137-1024x717.jpg", "רישום נכסים"),
-    "improvement-levy": (
-        'היטלי השבחה ? "הקללה" של מוכרי הדירות בתל אביב',
-        'היטל השבחה, מה זה? מי צריך לשלם אותו ומתי? והאם יש דרך "לחמוק" מהיטלי השבחה?',
-        "2020/11/Untitled-design-1-1024x727.jpg", "היטל השבחה"),
-    "tama-38-rova5": (
-        'תמ"א 38 בשכונת לב העיר בתל אביב',
-        'תמ"א 38 בלב העיר תל אביב או בכינויה "העיר הלבנה"',
-        "2020/10/yellow-house-1024x727.jpg", "תמ״א 38"),
-    "tax-shevah": (
-        "מס שבח מזה ?? מדריך קצר ופשוט …",
-        "מתכננים לרכוש דירה, בונים את התצקיב שלכם לפני הרכישה , חושב לקחת בחשבון את ההוצאה הלא מבוטלת של מס הרכישה",
-        "2020/11/shutterstock_536978137-1024x717.jpg", "מס שבח"),
-    "tax18": (
-        'עליית המע"מ 2025',
-        'כיצד עליית המע"מ בשנת 2025 תשפיע עלינו ועל שוק הדירות בפרט',
-        "2024/12/Unknown-1.jpeg", "עליית המע״מ"),
-    "real-estate-tax-2024": (
-        "כל הפרטים החשובים על מס רכישה 2024",
-        "מתכננים לרכוש דירה, בונים את התצקיב שלכם לפני הרכישה , חושב לקחת בחשבון את ההוצאה הלא מבוטלת של מס הרכישה",
-        "2020/11/tax-1024x727.jpg", "מס רכישה 2024"),
-}
+def load_json(name):
+    return json.loads((SRC / "data" / name).read_text(encoding="utf-8"))
 
-# Detail keys map to the theme's card__details--<key> icons.
-PROPERTIES = {
-    "haavoda21": dict(
-        title="דירת 4 חד' משופצת עם מרפסת שמש, העבודה 21", img="2026/11/1-2-900x682.jpeg",
-        details=[("location", "לב תל אביב"), ("area", '87 מ"ר'), ("rooms", "4 חדרים"),
-                 ("floor", "קומה קרקע"), ("balcony", "מרפסת שמש")],
-        excerpt="למכירה בשכונת לב העיר, ברחוב העבודה 21: דירת 4 חדרים משופצת, כ-87 מ״ר, בקומת קרקע…"),
-    "frug28": dict(
-        title="דירת 3 חד' משופצת עם מרפסת שמש, פרוג 28", img="2026/11/11-900x900.jpeg",
-        details=[("location", "צפון הישן תל אביב"), ("area", '77 מ"ר'), ("rooms", "3 חדרים"),
-                 ("floor", "קומה 3"), ("balcony", "מרפסת שמש")],
-        excerpt="למכירה בבלעדיות בצפון הישן באחד הרחובות המבוקשים מרחק הליכה לים ברחוב פרוג 28 דירת 3…"),
-    "barkokhba10": dict(
-        title="דירת 4 חד' מוארת ושמורה מאוד, בר כוכבא 10", img="2026/11/1-900x900.jpeg",
-        details=[("location", "תל אביב"), ("area", '107 מ"ר'), ("rooms", "4 חדרים"), ("floor", "קומה 2"),
-                 ("parking", "חניה"), ("elevator", "מעלית")]),
-    "tavor33": dict(
-        title="דירת 2.5 חד' עם נוף פתוח בנחלת בנימין, התבור 33", img="2026/10/1-5-900x900.jpeg",
-        details=[("location", "נחלת בנימין"), ("area", '60 מ"ר'), ("rooms", "2.5 חדרים"),
-                 ("floor", "קומה 3"), ("balcony", "מרפסת שמש")]),
-    "melettch": dict(
-        title="דירת 4 חד' חדשה בלב העיר מלצט 59", img="2026/10/תוכנית-דירה-8-900x709.jpeg",
-        details=[("location", "לב העיר"), ("area", '91 מ"ר'), ("rooms", "4 חדרים"), ("floor", "קומה 3"),
-                 ("elevator", "מעלית"), ("balcony", "מרפסת שמש")]),
-    "mazest67-copy": dict(
-        sold=True, title="בלב העיר ברחוב מרכז בעלי מלאכה 24 דירת 2 חדרים", img="2026/07/1-900x900.jpeg",
-        details=[("location", "לב תל אביב"), ("area", '53 מ"ר'), ("rooms", "2 חדרים")],
-        excerpt="למכירה בבלעדיות בשכונת לב העיר תל אביב, באזור שינקין ברחוב קטן ושקט, בסמוך לגינת שינקין,…"),
-    "gordon45": dict(
-        sold=True, title="דירת 4 חד' יפייפיה בצפון הישן | גורדון 45", img="2026/05/2-1-900x900.jpeg",
-        details=[("location", "הצפון הישן"), ("area", '70 מ"ר'), ("rooms", "4 חדרים"), ("floor", "קומה 2"),
-                 ("balcony", "מרפסת שמש")],
-        excerpt="למכירה בבלעדיות בצפון הישן גורדון 45 בבניין לשימור עם המון אופי דירת 4 חדרים ניתן…"),
-    "leanb3": dict(
-        sold=True, title="סמטת לאן ב' – דירה עם אנרגיות מדהימות", img="2025/09/2-1-900x900.jpeg",
-        details=[("location", "לב העיר"), ("area", '68 מ"ר'), ("rooms", "3 חדרים"), ("floor", "קומה 3"),
-                 ("parking", "חניה"), ("elevator", "מעלית"), ("storage", "מחסן"), ("balcony", "מרפסת שמש")]),
-    "merkazbaaleimelaha25": dict(
-        sold=True, title="בשכונה הכי שווה שיש ברחוב מרכז בעלי המלאכה 25", img="2026/03/5-900x900.jpeg",
-        details=[("location", "לב העיר"), ("area", '74 מ"ר'), ("rooms", "3 חדרים"), ("floor", "קומה 3"),
-                 ("parking", "חניה"), ("elevator", "מעלית")]),
-    "hagihon11": dict(
-        sold=True, title="למכירה בבלעדיות ברחוב הגיחון, בשכונת יפו א׳", img="2026/04/2-1-900x900.jpeg",
-        details=[("location", "יפו"), ("area", '58 מ"ר'), ("rooms", "2 חדרים"), ("floor", "קומה 2"),
-                 ("parking", "חניה"), ("elevator", "מעלית")]),
-}
+
+ARTICLES = {a["slug"]: a for a in load_json("articles.json")}          # insertion order = newest first
+_props = load_json("properties.json")
+PROPERTIES = _props["items"]
+PROPERTY_LISTS = _props["lists"]                                        # all / sale / sold, newest first
+LISTINGS = load_json("listings.json")
+# "media_base": where wp-content/uploads images are served from, e.g. "https://<bucket>.s3.<region>.amazonaws.com/".
+# Empty = serve them from this repo. Fonts (uploads/omgf) always stay local, so no CORS setup is needed.
+MEDIA_BASE = load_json("config.json").get("media_base", "").strip()
+if MEDIA_BASE and not MEDIA_BASE.endswith("/"):
+    MEDIA_BASE += "/"
+LOCAL_UPLOADS = re.compile(r"(?:\./|(?:\.\./)+)wp-content/uploads/(?!omgf/)")
+PROPERTIES_PER_PAGE, ARTICLES_PER_PAGE = 14, 8
+ARTICLE_VARIANTS = {0: "large", 5: "medium"}                            # position on a listing page -> card style
 
 ARTICLE_TPL = """\
 <div class="vc_row wpb_row vc_row-fluid vc_row--full"><div class="wpb_column vc_column_container vc_col-sm-12"><div class="vc_column-inner"><div class="wpb_wrapper">
@@ -113,7 +50,7 @@ ARTICLE_TPL = """\
   <div style="clear:both;display:block;height:100px"></div>
 </div></div></div></div>
 <div class="vc_row wpb_row vc_row-fluid section__post"><div class="wpb_column vc_column_container vc_col-sm-12"><div class="vc_column-inner"><div class="wpb_wrapper">
-  <h4 style="color:#285755;text-align:right" class="vc_custom_heading">%(subtitle)s</h4>
+  %(subtitle)s
   <div class="wpb_text_column wpb_content_element"><div class="wpb_wrapper">
 %(body)s
   </div></div>
@@ -123,6 +60,74 @@ ARTICLE_TPL = """\
   {{article_cards: %(more)s}}
   <div class="text-center"><a class="btn btn--grey btn-lg" href="{{root}}articles/"><span>לכל הכתבות</span></a></div>
 </div></div></div></div>
+"""
+
+PROPERTY_TPL = """\
+<div class="vc_row wpb_row vc_row-fluid vc_row--full vc_custom_1594226522119"><div class="wpb_column vc_column_container vc_col-sm-12"><div class="vc_column-inner"><div class="wpb_wrapper">
+  <section id="slider-property" class="hero-slider" data-peek="350">
+    <div data-glide-el="track" class="glide__track">
+      <div class="glide__slides">
+%(slides)s
+      </div>
+      <div class="slider__bullets glide__bullets" data-glide-el="controls[nav]"></div>
+      <div class="glide__arrows" data-glide-el="controls">
+        <button class="glide__arrow glide__arrow--left" data-glide-dir="&lt;" aria-label="הקודם"><i class="fa fa-chevron-left" aria-hidden="true"></i></button>
+        <button class="glide__arrow glide__arrow--right" data-glide-dir="&gt;" aria-label="הבא"><i class="fa fa-chevron-right" aria-hidden="true"></i></button>
+      </div>
+    </div>
+  </section>
+</div></div></div></div>
+
+<section id="section__asset-info" class="section__asset-info">
+  <div class="container">
+    <div class="row my-5">
+      <div class="col-md-8">
+        <div class="asset-info__header">
+          <small>%(label)s</small>
+          <h2>%(h2)s</h2>
+          %(description)s
+        </div>
+        <hr class="my-5">
+        <div class="asset-info__body">
+          <table class="table asset-info__table"><tbody>
+%(rows)s
+          </tbody></table>
+        </div>
+        <hr>
+        <div class="asset-info__footer">
+          <div class="asset-info__price"><span class="asset-info__price--key">מחיר</span> <span class="asset-info__price--val">%(price)s</span></div>
+          <a href="https://wa.me/972507334443" target="_blank" rel="noopener" class="btn btn--asset wa wa--property">Whatsapp <i class="fab fa-whatsapp"></i></a>
+        </div>
+        <hr class="mb-5">
+        <div class="asset-info__map">%(embeds)s</div>
+      </div>
+      <div class="col-md-4 asset-info__contact">
+        <div class="asset-info__contact-form"><div class="wpcf7">
+          <form class="wpcf7-form js-wa-form" aria-label="פנייה לגבי הנכס" data-subject="שלום נדב, אני מתעניין/ת בנכס: %(h2)s">
+            <p class="asset-info__contact-title">מעוניינים בנכס?</p>
+            <p class="asset-info__contact-subtitle">השאירו פרטים ונחזור אליכם בהקדם</p>
+            <div class="form-group mb-4"><input class="form-control" required placeholder="שם מלא" type="text" name="fullname" aria-label="שם מלא"></div>
+            <div class="form-group mb-4"><input class="form-control" placeholder="אימייל" type="email" name="email" aria-label="אימייל"></div>
+            <div class="form-group mb-4"><input class="form-control" placeholder="טלפון" type="tel" name="phone" aria-label="טלפון"></div>
+            <div class="form-group text-center"><input class="btn btn--black btn--submit btn-sm my-2" type="submit" value="שליחה"></div>
+          </form>
+        </div></div>
+      </div>
+    </div>
+  </div>
+</section>
+"""
+
+LATEST_ARTICLES = """\
+<section id="articles" class="section__articles py-5">
+  <div class="container">
+    <h2 class="section-title mb-5">כתבות וטיפים</h2>
+    <div class="row mb-2">
+      {{article_cards: latest 4}}
+    </div>
+    <div class="text-center"><a class="btn btn--grey btn-lg" href="{{root}}articles/" title="לכל הכתבות"><span>לכל הכתבות</span></a></div>
+  </div>
+</section>
 """
 
 
@@ -141,62 +146,78 @@ def items(args):
     return out
 
 
+def article_card(slug, variant, root):
+    a = ARTICLES[slug]
+    col = "vc_col-lg-12 col" if variant else "vc_col-lg-6 col-lg-6"
+    card = f"card card--{variant}" if variant else "card"
+    img = f'<img loading="lazy" decoding="async" src="{root}{a["img"]}" alt="{e(a.get("alt", ""))}">' if a.get("img") else ""
+    return (
+        f'<div class="{col} col-article"><div class="{card}">'
+        f'<div class="card-img">{img}</div>'
+        f'<div class="card-body"><small class="card__top">מאמר</small>'
+        f'<h4 class="card__title">{e(a["title"])}</h4><p class="card__content">{e(a["excerpt"])}</p>'
+        f'<div class="card__btn"><a href="{root}article/{slug}/" class="btn btn--article">למאמר המלא…</a></div>'
+        f"</div></div></div>")
+
+
 def article_cards(args, root):
-    out = []
-    for slug, variant in items(args):
-        title, excerpt, img, alt = ARTICLES[slug]
-        col = "vc_col-lg-12 col" if variant else "vc_col-lg-6 col-lg-6"
-        card = f"card card--{variant}" if variant else "card"
-        out.append(
-            f'<div class="{col} col-article"><div class="{card}">'
-            f'<div class="card-img"><img loading="lazy" decoding="async" src="{root}{UP}{img}" alt="{e(alt)}"></div>'
-            f'<div class="card-body"><small class="card__top">מאמר</small>'
-            f'<h4 class="card__title">{e(title)}</h4><p class="card__content">{e(excerpt)}</p>'
-            f'<div class="card__btn"><a href="{root}article/{slug}/" class="btn btn--article">למאמר המלא…</a></div>'
-            f"</div></div></div>")
-    return "\n".join(out)
+    """'latest 4' or 'slug, slug:large'"""
+    m = re.fullmatch(r"latest (\d+)", args.strip())
+    picked = [(s, "") for s in list(ARTICLES)[: int(m.group(1))]] if m else items(args)
+    return "\n".join(article_card(slug, variant, root) for slug, variant in picked if slug in ARTICLES)
+
+
+def excerpt_of(p):
+    if p.get("excerpt"):
+        return p["excerpt"]
+    text = re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", p.get("description_html", "")))).strip()
+    return text if len(text) <= 85 else text[:85].rsplit(" ", 1)[0] + "…"
+
+
+def property_card(slug, horz, root):
+    p = PROPERTIES[slug]
+    col = "vc_col-md-6 col-md-6" if horz else "vc_col-md-4 col-md-4"
+    card = "card card__property--" + ("horz" if horz else "vert") + (" card__sold" if p.get("sold") else "")
+    url = f"{root}properties/{slug}/"
+    details = "".join(f'<li class="card__details--{k}">{e(v)}</li>' for k, v in p["details"])
+    excerpt = f'<p class="card__content">{e(excerpt_of(p))}</p>' if horz else ""
+    img = f'<img loading="lazy" decoding="async" src="{root}{p["img"]}" alt="{e(p["title"])}">' if p.get("img") else ""
+    return (
+        f'<div class="{col} col-property"><div class="{card}">'
+        f'<div class="card-img"><a href="{url}">{img}</a></div>'
+        f'<div class="card-body"><small class="card__top">{e(p["label"])}</small>'
+        f'<h4 class="card__title">{e(p["title"])}</h4>'
+        f'<ul class="card__details list-unstyled">{details}</ul>{excerpt}'
+        f'<div class="card__btn"><a href="{url}" class="btn btn--black">לפרטים נוספים</a></div>'
+        f"</div></div></div>")
+
+
+def property_grid(slugs, root):
+    """The theme's grid: the first two cards are wide, the rest are three per row."""
+    return "\n".join(property_card(slug, i < 2, root) for i, slug in enumerate(slugs))
 
 
 def property_cards(args, root):
-    out = []
-    for slug, variant in items(args):
-        p = PROPERTIES[slug]
-        horz = variant == "horz"
-        col = "vc_col-md-6 col-md-6" if horz else "vc_col-md-4 col-md-4"
-        card = "card card__property--" + ("horz" if horz else "vert") + (" card__sold" if p.get("sold") else "")
-        label = "נכסים שנמכרו" if p.get("sold") else "מכירה"
-        url = f"{root}properties/{slug}/"
-        details = "".join(f'<li class="card__details--{k}">{e(v)}</li>' for k, v in p["details"])
-        excerpt = f'<p class="card__content">{e(p["excerpt"])}</p>' if horz and p.get("excerpt") else ""
-        out.append(
-            f'<div class="{col} col-property"><div class="{card}">'
-            f'<div class="card-img"><a href="{url}"><img loading="lazy" decoding="async" src="{root}{UP}{p["img"]}" alt="{e(p["title"])}"></a></div>'
-            f'<div class="card-body"><small class="card__top">{label}</small>'
-            f'<h4 class="card__title">{e(p["title"])}</h4>'
-            f'<ul class="card__details list-unstyled">{details}</ul>{excerpt}'
-            f'<div class="card__btn"><a href="{url}" class="btn btn--black">לפרטים נוספים</a></div>'
-            f"</div></div></div>")
-    return "\n".join(out)
+    """'sale 5' -> the newest 5 properties of that list"""
+    key, n = args.split()
+    return property_grid(PROPERTY_LISTS[key][: int(n)], root)
 
 
-def slides(args, root):
-    """'2026/11 | 2-2, 3-2, 11-1:1141x560' -> slider slides (default thumb size 1024x560, .jpeg)"""
-    folder, _, names = args.partition("|")
-    folder = folder.strip()
-    out = []
-    for name, size in items(names):
-        size = size or "1024x560"
-        out.append(
-            f'<div class="hero-slider__slide slide" style="background-image:url(\'{root}{UP}{folder}/{name}-{size}.jpeg\')">'
-            f'<a href="{root}{UP}{folder}/{name}.jpeg" class="hero-slider__clickarea" aria-label="הגדלת תמונה"></a></div>')
-    return "\n".join(out)
+def sticky_nav(args, root):
+    active = args.strip()
+    def a(key, label, href):
+        cls = ' class="active"' if key == active else ""
+        return f'<a href="{root}{href}"{cls}>{label} ({len(PROPERTY_LISTS[key])})</a>'
+    return ('<section class="navbar__sticky"><div class="container">'
+            + a("all", "כל הנכסים", "properties-all/") + a("sale", "מכירה", "properties-sale/")
+            + a("sold", "נכסים שנמכרו", "properties-sold/") + "</div></section>")
 
 
 def gallery(args, root):
     """'2020/05/clients-4, ...' -> client gallery tiles (-560x560.jpg)"""
     out = []
     for name, _ in items(args):
-        src = f"{root}{UP}{name}-560x560.jpg"
+        src = f"{root}wp-content/uploads/{name}-560x560.jpg"
         out.append(
             '<div class="col-lg-3 col-md-6 col-sm-6 col-xs-6 image"><div class="img-wrapper">'
             f'<a href="{src}"><img decoding="async" loading="lazy" src="{src}" class="img-responsive" alt="לקוחות"></a>'
@@ -204,7 +225,116 @@ def gallery(args, root):
     return "\n".join(out)
 
 
-MACROS = {"article_cards": article_cards, "property_cards": property_cards, "slides": slides, "gallery": gallery}
+def pagination(base, page, total, root):
+    if total < 2:
+        return ""
+    href = lambda n: f"{root}{base}/" + ("" if n == 1 else f"page/{n}/")
+    links = []
+    if page > 1:
+        links.append(f'<a class="prev page-numbers" href="{href(page - 1)}">« הקודם</a>')
+    for n in range(1, total + 1):
+        links.append(f'<span aria-current="page" class="page-numbers current">{n}</span>' if n == page
+                     else f'<a class="page-numbers" href="{href(n)}">{n}</a>')
+    if page < total:
+        links.append(f'<a class="next page-numbers" href="{href(page + 1)}">הבא »</a>')
+    return ('<div class="row section__pagination"><nav class="navigation pagination" aria-label="עמודים">'
+            f'<div class="nav-links">{" ".join(links)}</div></nav></div>')
+
+
+def chunks(seq, size):
+    return [seq[i:i + size] for i in range(0, len(seq), size)] or [[]]
+
+
+# ---------- generated pages: each yields (output dir parts, meta, body) ----------
+
+def article_pages():
+    for slug, a in ARTICLES.items():
+        if "h1" not in a:
+            continue
+        body = (SRC / "articles" / f"{slug}.html").read_text(encoding="utf-8")
+        subtitle = f'<h4 style="color:#285755;text-align:right" class="vc_custom_heading">{e(a["subtitle"])}</h4>' if a.get("subtitle") else ""
+        more = ", ".join(a.get("more") or [s for s in ARTICLES if s != slug][:4])
+        meta = dict(title=a["meta_title"], description=a.get("description", ""), body_class="single single-post", nav="")
+        if a.get("og_image"):
+            meta["og_image"] = a["og_image"]
+        yield ("article", slug), meta, ARTICLE_TPL % dict(h1=e(a["h1"]), subtitle=subtitle, body=body, more=more)
+
+
+def property_pages():
+    for slug, p in PROPERTIES.items():
+        if "h2" not in p:
+            continue
+        slides = "\n".join(
+            f'<div class="hero-slider__slide slide" style="background-image:url(\'{{{{root}}}}{thumb}\')">'
+            f'<a href="{{{{root}}}}{full or thumb}" class="hero-slider__clickarea" aria-label="הגדלת תמונה"></a></div>'
+            for thumb, full in p.get("slides", []) if thumb)
+        rows = []
+        for i, row in enumerate(p.get("table", [])):
+            tds = "".join(f'<td><span class="asset-info__table--key">{e(k)}</span><span class="asset-info__table--val">{e(v)}</span></td>' for k, v in row)
+            if i == 0 and p.get("features"):
+                feats = "".join(f'<span class="asset-info__table--{k}">{e(v)}</span>' for k, v in p["features"])
+                tds += f'<td class="asset-info__table--features" rowspan="{len(p["table"])}">{feats}</td>'
+            rows.append(f"<tr>{tds}</tr>")
+        embeds = "".join(f'<iframe title="{e(title or p["h2"])}" width="600" height="450" style="border:0" allowfullscreen loading="lazy" '
+                         f'referrerpolicy="strict-origin-when-cross-origin" src="{e(src)}"></iframe>' for src, title in p.get("embeds", []))
+        body = PROPERTY_TPL % dict(slides=slides, label=e(p.get("label_page") or p.get("label", "")), h2=e(p["h2"]),
+                                   description=p.get("description_html", ""), rows="\n".join(rows), price=e(p.get("price", "")), embeds=embeds)
+        meta = dict(title=p["meta_title"], description=p.get("description", ""), body_class="single single-property", nav="")
+        if p.get("og_image"):
+            meta["og_image"] = p["og_image"]
+        yield ("properties", slug), meta, body
+
+
+def listing_pages():
+    for key in ("all", "sale", "sold"):
+        base = f"properties-{key}"
+        info = LISTINGS[base]
+        pages = chunks(PROPERTY_LISTS[key], PROPERTIES_PER_PAGE)
+        for n, slugs in enumerate(pages, 1):
+            body = f"""\
+<section id="hero" class="section__hero section__parallax section__parallax--sm section__parallax--assets">
+  <div class="row"><div class="col"><div class="container"><h1>{e(info["h1"])}</h1></div></div></div>
+</section>
+{{{{sticky_nav: {key}}}}}
+<section id="{info["section_id"]}" class="section__assets pt-5 pb-3">
+  <div class="container">
+    <h3 class="section__assets-title">{e(info["heading"])}</h3>
+    <div class="row">
+PROPERTY_GRID
+    </div>
+    PAGINATION
+  </div>
+</section>
+""" + LATEST_ARTICLES
+            out = (base,) if n == 1 else (base, "page", str(n))
+            root = "../" * len(out)
+            body = body.replace("PROPERTY_GRID", property_grid(slugs, root)).replace("PAGINATION", pagination(base, n, len(pages), root))
+            yield out, dict(title=info["title"], description=info["description"], nav="properties"), body
+
+    info = LISTINGS["articles"]
+    listed = [s for s, a in ARTICLES.items() if not a.get("unlisted")]
+    pages = chunks(listed, ARTICLES_PER_PAGE)
+    for n, slugs in enumerate(pages, 1):
+        out = ("articles",) if n == 1 else ("articles", "page", str(n))
+        root = "../" * len(out)
+        cards = "\n".join(article_card(s, ARTICLE_VARIANTS.get(i, ""), root) for i, s in enumerate(slugs))
+        body = f"""\
+<section id="hero" class="section__hero section__parallax section__parallax--md section__parallax--blog">
+  <div class="row"><div class="col"><div class="container"><h1>{e(info["h1"])}</h1></div></div></div>
+</section>
+<section id="articles" class="section__articles py-5">
+  <div class="container">
+    <div class="row mb-4">
+{cards}
+    </div>
+    {pagination("articles", n, len(pages), root)}
+  </div>
+</section>
+"""
+        yield out, dict(title=info["title"], description=info["description"], nav="articles", body_class="blog"), body
+
+
+MACROS = {"article_cards": article_cards, "property_cards": property_cards, "sticky_nav": sticky_nav, "gallery": gallery}
 TOKEN = re.compile(r"\{\{\s*(\w+)\s*(?::\s*([^}]*?))?\s*\}\}")
 
 
@@ -231,45 +361,47 @@ def parse(path):
     return meta, body
 
 
-def build():
-    layout = (SRC / "layout.html").read_text(encoding="utf-8")
-    built = []
+def source_pages():
     for path in sorted(PAGES.rglob("*.html")):
         if path.name.endswith(".head.html"):
             continue
         rel = path.relative_to(PAGES).with_suffix("")
-        out_dir = rel.parent if rel.name == "index" else rel
-        depth = len(out_dir.parts)
-        root = "../" * depth or "./"
         meta, body = parse(path)
-
-        if meta.get("type") == "article":
-            body = ARTICLE_TPL % dict(h1=e(ARTICLES[rel.name][0]), subtitle=e(meta["subtitle"]),
-                                      body=body, more=meta["more"])
-
         head_file = path.with_name(path.stem + ".head.html")
-        url_path = "" if depth == 0 else out_dir.as_posix() + "/"
-        nav = meta.get("nav", "")
-        ctx = {
-            "root": root,
-            "title": e(meta["title"]),
-            "description": e(meta["description"]),
-            "og_title": e(meta.get("og_title", meta["title"])),
-            "og_image": SITE + UP + meta["og_image"] if "og_image" in meta else DEFAULT_OG_IMAGE,
-            "og_type": "website" if depth == 0 else "article",
-            "url": SITE + url_path,
-            "body_class": meta.get("body_class", "page"),
-            "head_extra": head_file.read_text(encoding="utf-8").rstrip() if head_file.exists() else "",
-        }
-        for key in ("home", "about", "properties", "articles"):
-            ctx["cur_" + key] = " current-menu-item" if nav == key else ""
-        ctx["content"] = render(body, ctx)
+        if head_file.exists():
+            meta["head_extra"] = head_file.read_text(encoding="utf-8").rstrip()
+        yield (() if rel.name == "index" and not rel.parent.parts else rel.parts), meta, body
 
-        out = ROOT / out_dir / "index.html"
-        out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(render(layout, ctx), encoding="utf-8")
-        built.append(out.relative_to(ROOT).as_posix())
-    print("built:\n  " + "\n  ".join(built))
+
+def build():
+    layout = (SRC / "layout.html").read_text(encoding="utf-8")
+    count = 0
+    for producer in (source_pages, listing_pages, property_pages, article_pages):
+        for parts, meta, body in producer():
+            root = "../" * len(parts) or "./"
+            nav = meta.get("nav", "")
+            ctx = {
+                "root": root,
+                "title": e(meta["title"]),
+                "description": e(meta.get("description", "")),
+                "og_title": e(meta.get("og_title", meta["title"])),
+                "og_image": SITE + meta.get("og_image", DEFAULT_OG_IMAGE),
+                "og_type": "article" if parts else "website",
+                "url": SITE + "".join(p + "/" for p in parts),
+                "body_class": meta.get("body_class", "page"),
+                "head_extra": meta.get("head_extra", ""),
+            }
+            for key in ("home", "about", "properties", "articles"):
+                ctx["cur_" + key] = " current-menu-item" if nav == key else ""
+            ctx["content"] = render(body, ctx)
+            out = ROOT.joinpath(*parts) / "index.html"
+            out.parent.mkdir(parents=True, exist_ok=True)
+            page = render(layout, ctx)
+            if MEDIA_BASE:
+                page = LOCAL_UPLOADS.sub(MEDIA_BASE + "wp-content/uploads/", page)
+            out.write_text(page, encoding="utf-8")
+            count += 1
+    print(f"built {count} pages")
 
 
 if __name__ == "__main__":

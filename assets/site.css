@@ -1,0 +1,64 @@
+/* כרטיסי נכסים בדף הבית: כל הכרטיסים באותו סגנון אנכי */
+@media (min-width: 768px) {
+  body.home .col-property.col-md-6 { flex: 0 0 33.3333%; max-width: 33.3333%; }
+}
+body.home .row:has(> .col-property) { justify-content: center; }
+body.home .card__property--horz { flex-direction: column !important; height: auto !important; max-height: none !important; }
+body.home .card__property--horz .card-img,
+body.home .card__property--horz .card-body { width: 100% !important; max-width: 100% !important; flex: 0 0 auto !important; height: auto !important; }
+body.home .card__property--horz .card-img { height: 200px !important; overflow: hidden; }
+body.home .card__property--horz .card-img img { width: 100% !important; height: 100% !important; object-fit: cover; }
+body.home .card__property--horz .card__content { display: none; }
+
+/* פוטר: עמודת פרטי התקשרות */
+.footer__contact { color: #fff; text-align: right; }
+.footer__contact-title { display: block; font-size: 16px; margin-bottom: 16px; }
+.footer__contact li { padding-bottom: 16px; font-size: 14.4px; font-weight: 600; line-height: 24px; color: #fff; }
+.footer__contact a { color: #fff; }
+
+/* כותרות משנה בכתבות */
+.section__post .wpb_text_column h2,
+.section__post .wpb_text_column h3 { text-align: right; direction: rtl; color: #285755; font-size: 26px; line-height: 1.3; margin: 32px 0 12px; }
+.section__post .wpb_text_column h3 { font-size: 21px; }
+.section__post .wpb_text_column ul { padding-right: 20px; padding-left: 0; text-align: right; }
+.section__post .wpb_text_column a { color: #285755; text-decoration: underline; }
+
+/* שאלות נפוצות */
+.section__faq { margin: 60px 0; }
+.section__faq .wpb_text_column { max-width: 860px; margin: 0 auto; text-align: right; direction: rtl; }
+.section__faq .wpb_text_column h3 { color: #285755; font-size: 20px; margin: 24px 0 6px; text-align: right; }
+.section__faq .wpb_text_column p { margin-bottom: 0; }
+
+html { scroll-behavior: smooth; }
+:target:before { content: ""; display: block; height: 150px; margin: -100px 0 0; }
+.slider-gallery__overlay img { margin: 0 0.5rem; }
+.section__articles .card__title { min-height: 68px; }
+iframe { width: 100%; height: 350px; border-radius: 10px; margin: 20px 0; }
+.section__assets .card-img img { width: 370px !important; }
+@media (max-width: 768px) { iframe { height: 215px; } }
+.navbar__sticky .container > a:not([href]) { display: none !important; }
+
+/* accessibility toolbar */
+#pojo-a11y-toolbar .pojo-a11y-toolbar-toggle a { background-color: #000; color: #fff; }
+#pojo-a11y-toolbar .pojo-a11y-toolbar-overlay, #pojo-a11y-toolbar .pojo-a11y-toolbar-overlay ul.pojo-a11y-toolbar-items.pojo-a11y-links { border-color: #000; }
+body.pojo-a11y-focusable a:focus { outline: 1px solid #f00 !important; }
+#pojo-a11y-toolbar { top: 400px !important; }
+#pojo-a11y-toolbar .pojo-a11y-toolbar-overlay { background-color: #fff; }
+#pojo-a11y-toolbar .pojo-a11y-toolbar-overlay ul.pojo-a11y-toolbar-items li.pojo-a11y-toolbar-item a, #pojo-a11y-toolbar .pojo-a11y-toolbar-overlay p.pojo-a11y-toolbar-title { color: #333; }
+#pojo-a11y-toolbar .pojo-a11y-toolbar-overlay ul.pojo-a11y-toolbar-items li.pojo-a11y-toolbar-item a.active { background-color: #000; color: #fff; }
+@media (max-width: 767px) { #pojo-a11y-toolbar { top: 50% !important; } }
+
+/* spacing that WPBakery generated per row */
+.vc_custom_1594226522119, .vc_custom_1588649860143, .vc_custom_1597660620860, .vc_custom_1592158084942, .vc_custom_1765300000002 { margin-bottom: 30px !important; }
+.vc_custom_1588650987525 { padding-bottom: 40px !important; }
+.vc_custom_1588641055169, .vc_custom_1588641241949 { padding-bottom: 60px !important; }
+.vc_custom_1597662078220, .vc_custom_1592158241424 { margin-top: 60px !important; margin-bottom: 120px !important; }
+.vc_custom_1588649792735 { margin-bottom: 120px !important; }
+.vc_custom_1765300000001 { margin-top: 60px !important; margin-bottom: 60px !important; }
+
+/* static replacements for the Instagram feed and Google reviews widgets */
+.section__instagram .insta-follow { text-align: center; }
+.footer__reviews { color: #fff; margin-top: 16px; font-size: 14.4px; }
+.footer__reviews a { color: #fff; text-decoration: underline; }
+.footer__reviews .stars { color: #fb8e28; letter-spacing: 2px; }
+.form-status { margin-top: 8px; }
